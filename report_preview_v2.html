@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>成成的生电服 日报 - 2026-07-22</title>
+<title>示例服务器 日报 - 2026-01-01（占位数据）</title>
 <style>
   :root {
     --bg: #0f1117;
@@ -128,36 +128,36 @@
 </style>
 </head>
 <body>
-<div class="header"><h1>成成的生电服</h1><div class="meta"><span>日报日期: 2026-07-22</span><span>生成时间: 2026-07-23T06:00:44</span></div></div>
-<div class="report-body"><p>【日报 2026-07-22】</p>
+<div class="header"><h1>示例服务器</h1><div class="meta"><span>日报日期: 2026-01-01</span><span>生成时间: 2026-01-02T06:00:00</span></div></div>
+<div class="report-body"><p>【日报 2026-01-01】</p>
 <div class="section-header">■ 服务器健康总览</div>
-<p>今日服务器 TPS 均值接近满分（19.99），内存占用总体很低（均值 22.1%），但监控到一次明显 TPS 下跌（最低 16.98），且内存瞬时峰值达到 71.7%。清晨发生了一次重启，伴随多个插件加载警告/错误，玩家活跃时段集中在 10:00-13:30，期间有机器集中运行和拍摄宣传片的活动，一名玩家反馈了延迟。</p>
+<p>今日服务器 TPS 均值接近满分（19.95），内存占用总体很低（均值 25.0%），但监控到一次明显 TPS 下跌（最低 17.20），且内存瞬时峰值达到 68.5%。清晨发生了一次重启，伴随多个插件加载警告/错误，玩家活跃时段集中在 10:00-13:30，期间有机器集中运行的活动，一名玩家反馈了延迟。</p>
 <div class="section-header">■ 关键发现</div>
-<div class="finding-card"><div class="finding-title">1. [确定] 服务器重启后 DecentHolograms 插件加载失败，AuthMe 抛出数据库连接错误</div><div class="finding-body">     时间：07:26
-     数据：日志 <code>[DirectoryProviderSource] Error loading plugin: Could not load plugin &#x27;DecentHolograms v2.10.1&#x27;</code>，AuthMe 出现 <code>HikariDataSource</code> 相关错误若干条
-     分析：DecentHolograms 未能加载，会导致全息文字/浮空告示等显示功能失效；AuthMe 错误可能影响玩家登录验证
-     建议：检查 DecentHolograms 与当前服务端核心（Luminol）兼容性，确认是否因 API 版本变更导致加载失败
+<div class="finding-card"><div class="finding-title">1. [确定] 服务器重启后 ExampleHolograms 插件加载失败，ExampleAuth 抛出数据库连接错误</div><div class="finding-body">     时间：07:26
+     数据：日志 <code>[DirectoryProviderSource] Error loading plugin: Could not load plugin &#x27;ExampleHolograms v1.0.0&#x27;</code>，ExampleAuth 出现 <code>HikariDataSource</code> 相关错误若干条
+     分析：ExampleHolograms 未能加载，会导致全息文字/浮空告示等显示功能失效；ExampleAuth 错误可能影响玩家登录验证
+     建议：检查 ExampleHolograms 与当前服务端核心兼容性，确认是否因 API 版本变更导致加载失败
      置信度：高</div></div>
-<div class="finding-card"><div class="finding-title">2. [推测] TPS 短时下跌至 16.98 与 10:30 前后密集开启重负载机器有关</div><div class="finding-body">     时间：TPS 最低点时间未明确记录，但玩家反馈延迟发生在 10:45
-     数据：TPS 最低 16.98，均值 19.99；聊天记录 <code>feiqilai: 谁能帮我看看为什么我家上面延迟这么大啊</code> (10:45)
+<div class="finding-card"><div class="finding-title">2. [推测] TPS 短时下跌至 17.20 与 10:30 前后密集开启重负载机器有关</div><div class="finding-body">     时间：TPS 最低点时间未明确记录，但玩家反馈延迟发生在 10:45
+     数据：TPS 最低 17.20，均值 19.95；聊天记录 <code>PlayerA: 谁能帮我看看为什么我家上面延迟这么大啊</code> (10:45)
      分析：TPS 下降幅度虽未跌破 15 的危险线，但已偏离流畅标准，结合玩家直接表达延迟感，说明瞬时卡顿已影响体验
      建议：测试各机器单元同时运行时对 TPS 的实际影响，考虑实现红石机器限制
      置信度：中（无 tick 数据与精确 TPS 时间戳对应）</div></div>
-<div class="finding-card"><div class="finding-title">3. [观察] 内存出现瞬时高占用（最高 71.7%），但均值表现健康</div><div class="finding-body">     时间：无具体时间戳
-     数据：内存峰值 71.7%，均值 22.1%
+<div class="finding-card"><div class="finding-title">3. [观察] 内存出现瞬时高占用（最高 68.5%），但均值表现健康</div><div class="finding-body">     时间：无具体时间戳
+     数据：内存峰值 68.5%，均值 25.0%
      分析：峰值接近警戒线（80%），表明存在短时内存需求冲击
      建议：在后续监控中增加内存的 5min/15min 趋势图
      置信度：中</div></div>
 <div class="finding-card"><div class="finding-title">4. [观察] 多次出现&quot;moved wrongly&quot;警告，可能影响玩家正常位移或被踢出</div><div class="finding-body">     时间：00:34:27
-     数据：warning <code>asdfghui moved wrongly!</code>；事件统计 error 33次、warning 122次
+     数据：warning <code>PlayerB moved wrongly!</code>；事件统计 error 30次、warning 120次
      分析：该警告通常来自反作弊或服务器对异常移动的检测
      建议：检查反移动作弊模块的阈值设置
      置信度：低</div></div>
 <div class="section-header">■ 性能趋势</div>
-<p>  TPS: 19.99 (最低 16.98 / 最高 20.00)</p>
+<p>  TPS: 19.95 (最低 17.20 / 最高 20.00)</p>
 <p>  Tick: 未采集</p>
 <p>  CPU: 未采集</p>
-<p>  内存: 22.1% (峰值 71.7%)</p>
+<p>  内存: 25.0% (峰值 68.5%)</p>
 <div class="section-header">■ 玩家行为洞察</div>
 <ul>
 <li>活跃时段集中在 10:00-13:30</li>
@@ -166,8 +166,8 @@
 <li>今日聊天中无&quot;卡&quot;、&quot;lag&quot;等集中抱怨</li>
 </ul>
 <div class="section-header">■ 建议行动清单</div>
-<div class="checklist-item">□ 修复 DecentHolograms 加载失败（确认版本兼容性，或用替代方案）</div>
-<div class="checklist-item">□ 追溯 AuthMe 数据库错误，确保登录验证稳定</div>
+<div class="checklist-item">□ 修复 ExampleHolograms 加载失败（确认版本兼容性，或用替代方案）</div>
+<div class="checklist-item">□ 追溯 ExampleAuth 数据库错误，确保登录验证稳定</div>
 <div class="checklist-item">□ 获取 TPS 与大型机器启停的精确时间线数据</div>
 <div class="checklist-item">□ 监控内存峰值出现频率，考虑增大 JVM 堆上限</div>
 <div class="checklist-item">□ 核查&quot;moved wrongly&quot;警告是否造成玩家被踢</div></div>

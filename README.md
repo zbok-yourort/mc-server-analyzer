@@ -4,6 +4,8 @@ MC 服务器智能分析助手 -- 通过 AI 分析服务器性能指标和玩家
 
 SaaS 后端（FastAPI + APScheduler + SQLite）+ 轻量 Agent（RCON / Spark / 日志采集），支持 Linux / Windows / Docker / MCSManager 多部署形态。
 
+> **本项目使用氛围编程（Vibe Coding）开发** -- 全部代码由 AI 辅助生成，人工负责需求定义、架构决策与验收测试。
+
 ## 架构
 
 ```
