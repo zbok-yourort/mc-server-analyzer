@@ -1,0 +1,75 @@
+# MC Server Analyzer 运维知识库
+# ================================
+# 维护方式：人工录入，按"技术根因"命名 ID，不按产品/场景命名
+# 检测条件用 any/keywords_all 覆盖多种日志表现
+# 新模式发现后经多次验证确认为通用问题再录入
+
+patterns:
+  # --- 数据库阻塞类 ---
+  - id: sqlite_main_thread_block
+    name: "SQLite 主线程阻塞"
+    detect:
+      any:
+        - keywords_all: ["org.sqlite", "has not responded"]
+        - keywords_all: ["org.sqlite", "watchdog"]
+        - keywords_all: ["org.sqlite", "Thread stuck"]
+    solutions:
+      - layer: "插件层"
+        advice: "排查使用 SQLite 的插件（经济/领地/登录验证类），将同步数据库操作改为异步执行或使用连接池"
+      - layer: "数据库层"
+        advice: "将插件的 SQLite 迁移至 MySQL/MariaDB，多线程服务端下 SQLite 的锁争用会阻塞区域线程"
+      - layer: "配置层"
+        advice: "对高频写入插件启用批处理（batch insert），降低单次写入压力；为大数据量表添加索引"
+
+  # --- 监控盲区类 ---
+  - id: tick_data_missing
+    name: "Tick 时长数据缺失"
+    detect:
+      metric_missing: ["tick_1m_max"]
+      tps_available: true
+    solutions:
+      - layer: "监控层"
+        advice: "当前仅采集 TPS 均值，无法捕捉亚秒级瞬时卡顿，需补充 tick_max 或 MSPT 采集（spark health --upload JSON 路径）"
+
+  - id: cpu_data_missing
+    name: "CPU 数据缺失"
+    detect:
+      metric_missing: ["cpu_proc_1m"]
+      tps_available: true
+    solutions:
+      - layer: "监控层"
+        advice: "CPU 使用率未采集，无法判断卡顿是否由 CPU 瓶颈引起，需确认 spark 解析正则或切换采集路径"
+
+  # --- 插件异常类 ---
+  - id: plugin_load_failure
+    name: "插件加载失败"
+    detect:
+      any:
+        - keywords_all: ["Error loading plugin", "Could not load plugin"]
+        - keywords_all: ["FAILED TO LOAD PLUGIN"]
+    solutions:
+      - layer: "插件层"
+        advice: "确认插件版本与服务端核心 API 版本兼容（Folia/Paper 版本差异），检查插件依赖是否齐全，查看详细堆栈定位加载失败原因"
+
+  - id: authme_db_connection_error
+    name: "登录验证插件数据库连接错误"
+    detect:
+      any:
+        - keywords_all: ["AuthMe", "HikariDataSource"]
+        - keywords_all: ["AuthMe", "Could not connect to database"]
+    solutions:
+      - layer: "插件层"
+        advice: "检查 AuthMe 的 database.yml 配置（地址/端口/账号/密码），确认数据库服务可用，考虑升级 AuthMe 至匹配服务端版本的构建"
+
+  # --- 内存异常类 ---
+  - id: memory_spike_high_peak
+    name: "内存瞬时高占用"
+    detect:
+      metric_peak_above: 75
+      metric_avg_below: 60
+      metric_field: "mem_percent"
+    solutions:
+      - layer: "JVM 层"
+        advice: "内存峰值接近警戒线，检查是否伴随大型红石机器启停或区块集中加载；若频繁触碰 75% 以上，考虑增大 JVM 堆上限"
+      - layer: "监控层"
+        advice: "增加内存 5min/15min 趋势采集，观察峰值是否周期性出现"

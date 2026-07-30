@@ -1,0 +1,89 @@
+# Agent 配置文件
+# 部署到 MC 服务器上，改完这个文件就能用
+
+# === 采集方案说明 ===
+# 本 Agent 支持两种部署模式：
+#
+# 【直连模式】（默认）Agent 和 MC 服务器跑在同一台机器上
+#   四层降级策略采集 Spark health：
+#     1. 控制台 stdin /proc/{pid}/fd/0 → 通用，不依赖任何特殊配置
+#     2. RCON + 日志读取 → 部分服务器可用
+#     3. RCON 直接返回 → 仅原版命令有效
+#   日志采集：直接读 logs/latest.log
+#
+# 【MCSManager 模式】Agent 无法直接访问 MC 进程/日志时
+#   适用场景：Lophine+MCSManager 面板托管，Agent 跑在别处
+#   能力：通过面板 API 发命令、拉日志、自动探测 RCON 配置
+#   启用方式：填写下方 mcsm_url + mcsm_apikey + mcsm_daemon_id + mcsm_instance_uuid
+
+# === RCON 配置 ===
+# 在 MC 服务器的 server.properties 里设置：
+#   enable-rcon=true
+#   rcon.port=25575
+#   rcon.password=你的密码
+# MCSManager 模式下，如果 mcsm_auto_rcon: true，会自动从实例配置提取 RCON 信息覆盖此处
+rcon_host: "example.com"                   # MC 服务器地址，留空则用 localhost
+rcon_port: 25575
+rcon_password: "your_rcon_password"             # server.properties 里设置的 rcon.password
+
+
+# === 日志文件路径 ===
+# Paper/Spigot 默认: logs/latest.log
+# 如果用 Pterodactyl Panel，路径可能是: /home/container/logs/latest.log
+# MCSManager 模式下忽略此配置，日志从面板 outputlog API 拉取
+log_file: "logs/latest.log"
+
+# === SaaS 后端配置 ===
+# 在 SaaS 后端注册服务器后获得这两个值
+saas_url: "http://saas.example.com:8000"
+server_id: "server_id_from_saas"  # 注册后填入
+api_key: "api_key_from_saas"      # 注册后填入
+
+# === MCSManager 面板配置（可选）===
+# 当 Agent 无法直接访问 MC 进程/日志时启用。
+# 留空 mcsm_url 则走直连模式。
+#
+# 获取方式：
+#   1. 登录 MCSManager 面板 → 个人设置 → 生成 API Key
+#   2. daemon_id / instance_uuid 可留空，Agent 会自动发现 MC 实例：
+#      - 只有一个 MC 实例 → 自动选中
+#      - 只有一个运行中的 MC 实例 → 自动选中
+#      - 多个候选 → 日志打印列表，按提示填入下方字段
+#   3. 手动获取：daemon_id 在面板节点列表，instance_uuid 在实例详情页
+#
+# MCSManager 管理的 Docker 实例也完全兼容：
+#   面板 API 统一通过 instance_uuid 操作，自动处理 docker exec / docker logs，
+#   Agent 无需关心底层是否 Docker。
+mcsm_url: ""                    # 面板地址，如 http://panel.example.com:23333
+mcsm_apikey: ""                 # 面板 API Key
+mcsm_daemon_id: ""              # 守护进程 UUID（可留空，自动发现）
+mcsm_instance_uuid: ""          # 实例 UUID（可留空，自动发现）
+mcsm_auto_rcon: true            # 自动从实例配置提取 RCON 信息（推荐开启）
+
+# === 采集频率（秒）===
+# 日志轮询：每 2 秒检查一次新日志行
+log_poll_interval: 2
+# RCON 采集：每 5 分钟跑一次 spark health
+rcon_interval: 300
+# 数据上传：每 5 分钟上传一批
+upload_interval: 300
+
+# === 缓冲区上限 ===
+# 网络故障时最多暂存多少条记录，超过则丢弃最旧的
+max_buffer_size: 10000
+
+# === Windows 配置（可选）===
+# 仅在 Windows 上运行 Agent 时生效，留空全部自动检测。
+# Linux / Docker / MCSManager 模式下此段无效，可忽略。
+#
+# console_inject: 是否尝试通过 Win32 控制台 API 注入命令
+#   true（默认）：AttachConsole 附加 MC 控制台窗口，支持 spark health 采集
+#   false：仅用 RCON（spark 命令 RCON 无返回，只能拿到原版 TPS）
+#   设为 false 的场景：MC 以 Windows 服务运行、或用 javaw 启动
+#
+# jar_patterns: 自定义 MC 服务端 JAR 文件匹配模式（正则表达式）
+#   默认已包含 leaf/leaves/paper/spigot/forge 等主流核心
+#   仅当自动检测不到 PID 时才需要手动填写
+windows:
+  console_inject: true
+  jar_patterns: []

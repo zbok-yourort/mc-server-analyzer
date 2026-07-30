@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+build_win/
+build_linux/
+
+# PyInstaller
+*.spec
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Sensitive
+*.db
+*.sqlite
+config_local.yml
+
+# Debug / temp
+*_debug.*
+*_preview.*
+agent_*/config.yml
+agent_*/mc_agent.py
+agent_*/requirements.txt
+agent_*/部署说明.txt
+agent.zip
+agent_*.zip

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>成成的生电服 日报 - 2026-07-22</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #1a1d27;
+    --border: #2a2e3a;
+    --text: #e0e0e0;
+    --text-dim: #8b8fa3;
+    --accent: #4fc3f7;
+    --green: #66bb6a;
+    --orange: #ffa726;
+    --red: #ef5350;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Noto Sans CJK SC", "Microsoft YaHei",
+                 "PingFang SC", sans-serif;
+    line-height: 1.7;
+    padding: 20px;
+    max-width: 820px;
+    margin: 0 auto;
+  }
+  .header {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px 28px;
+    margin-bottom: 20px;
+  }
+  .header h1 {
+    font-size: 1.4em;
+    margin-bottom: 6px;
+  }
+  .header .meta {
+    color: var(--text-dim);
+    font-size: 0.85em;
+  }
+  .header .meta span { margin-right: 16px; }
+  .report-body {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px 32px;
+  }
+  .report-body h1, .report-body h2 {
+    color: var(--accent);
+    margin-top: 24px;
+    margin-bottom: 12px;
+    font-size: 1.15em;
+  }
+  .report-body h3 {
+    color: var(--text);
+    margin-top: 18px;
+    margin-bottom: 8px;
+    font-size: 1.05em;
+  }
+  .report-body p {
+    margin: 6px 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .report-body ul, .report-body ol {
+    margin: 6px 0 6px 20px;
+  }
+  .report-body li {
+    margin: 3px 0;
+  }
+  .section-header {
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 1.1em;
+    margin-top: 22px;
+    margin-bottom: 10px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .checklist-item {
+    margin: 4px 0;
+    padding-left: 4px;
+  }
+  .report-body code {
+    background: #2a2e3a;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 0.9em;
+    font-family: "Cascadia Code", "Fira Code", "Consolas", monospace;
+  }
+  .empty {
+    text-align: center;
+    color: var(--text-dim);
+    padding: 60px 20px;
+  }
+  .footer {
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 0.8em;
+    margin-top: 24px;
+  }
+</style>
+</head>
+<body>
+<div class="header"><h1>成成的生电服</h1><div class="meta"><span>日报日期: 2026-07-22</span><span>生成时间: 2026-07-23T06:00:44</span></div></div>
+<div class="report-body"><p>【日报 2026-07-22】</p>
+
+<div class="section-header">■ 服务器健康总览</div>
+<p>今日服务器 TPS 均值接近满分（19.99），内存占用总体很低（均值 22.1%），但监控到一次明显 TPS 下跌（最低 16.98），且内存瞬时峰值达到 71.7%。清晨发生了一次重启，伴随多个插件加载警告/错误，玩家活跃时段集中在 10:00-13:30，期间有机器集中运行和拍摄宣传片的活动，一名玩家反馈了延迟。</p>
+
+<div class="section-header">■ 关键发现</div>
+<ol>
+<li>[确定] 服务器重启后 DecentHolograms 插件加载失败，AuthMe 抛出数据库连接错误</li>
+</ol>
+<p>     时间：07:26  </p>
+<p>     数据：日志 <code>[DirectoryProviderSource] Error loading plugin: Could not load plugin &#x27;DecentHolograms v2.10.1&#x27;</code>，AuthMe 出现 <code>HikariDataSource</code> 相关错误若干条  </p>
+<p>     分析：DecentHolograms 未能加载，会导致全息文字/浮空告示等显示功能失效；AuthMe 错误可能影响玩家登录验证（但未看到玩家因此无法进入的聊天反馈，可能后续自行恢复或未触发）  </p>
+<p>     建议：检查 DecentHolograms 与当前服务端核心（Luminol）兼容性，确认是否因 API 版本变更导致加载失败；查阅 AuthMe 日志确认数据库连接参数，考虑升级 AuthMe 至与服务端版本匹配的构建版本  </p>
+<p>     置信度：高</p>
+
+<ol>
+<li>[推测] TPS 短时下跌至 16.98 与 10:30 前后密集开启重负载机器有关</li>
+</ol>
+<p>     时间：TPS 最低点时间未明确记录，但玩家反馈延迟发生在 10:45，而 10:30-10:43 服务器正处于“320熔炉”、“9核心贝厂”、“凋零玫瑰农场”等大型机器运行中  </p>
+<p>     数据：TPS 最低 16.98，均值 19.99；聊天记录 <code>feiqilai: 谁能帮我看看为什么我家上面延迟这么大啊</code> (10:45)  </p>
+<p>     分析：TPS 下降幅度虽未跌破 15 的危险线，但已偏离流畅标准，结合玩家直接表达延迟感，说明瞬时卡顿已影响体验。重要机器集中在 10:30-10:43 开机和拍摄，该时段很可能是 TPS 波谷  </p>
+<p>     建议：测试各机器单元同时运行时对 TPS 的实际影响，考虑实现红石机器限制（如限制同时运行数量、或设置专用“机器区”并分配独立资源监控），并对大型红石设备推广定时/弱加载区方案  </p>
+<p>     置信度：中（无 tick 数据与精确 TPS 时间戳对应）</p>
+
+<ol>
+<li>[观察] 内存出现瞬时高占用（最高 71.7%），但均值表现健康</li>
+</ol>
+<p>     时间：无具体时间戳  </p>
+<p>     数据：内存峰值 71.7%，均值 22.1%  </p>
+<p>     分析：峰值接近警戒线（80%），表明存在短时内存需求冲击（如大量区块加载或实体集中产生）；由于均值很低，判定为非持续性泄漏风险，但仍需关注峰值出现规律  </p>
+<p>     建议：在后续监控中增加内存的 5min/15min 趋势图，观察是否伴随机器开启而周期性地冲高，若频繁触碰 75% 以上则可提前增加堆上限或限制高内存操作  </p>
+<p>     置信度：中（缺少时间对齐和连续趋势，无法判断是否为单次尖峰）</p>
+
+<ol>
+<li>[观察] 多次出现“moved wrongly”警告，可能影响玩家正常位移或被踢出</li>
+</ol>
+<p>     时间：00:34:27、及部分聊天记录中提及玩家数据恢复（<code>minecraft_byc: jianwubing_11你现在背包全没了吗</code> 13:06 旁边有背包恢复操作，可能关联）  </p>
+<p>     数据：warning <code>asdfghui moved wrongly!</code>；事件统计 error 33次、warning 122次  </p>
+<p>     分析：该警告通常来自反作弊或服务器对异常移动的检测，可能导致玩家被回弹、误踢甚至背包异常。jianwubing_11 的背包问题（已恢复）或与此有关，但无直接证据  </p>
+<p>     建议：检查反移动作弊模块的阈值设置，确认是否因网络波动导致误判；排查 asdfghui 玩家是否长时间受影响，必要时联系玩家收集现场信息  </p>
+<p>     置信度：低（背包丢失不一定由移动警告引起，仅为时间相近的关联猜测）</p>
+
+<div class="section-header">■ 性能趋势</div>
+<p>  TPS: 19.99 (最低 16.98 / 最高 20.00)</p>
+<p>  Tick: 未采集</p>
+<p>  CPU: 未采集</p>
+<p>  内存: 22.1% (峰值 71.7%)</p>
+
+<div class="section-header">■ 玩家行为洞察</div>
+<ul>
+<li>活跃时段集中在 10:00-13:30，玩家 N1nesun_、feiqilai、minecraft_byc、monkey_0512、jianwubing_11 参与聊天</li>
+<li>情绪关键词：整体为建造讨论与协助（搬僵尸、借信标、拍宣传片），无明显负面情绪；唯一出现的负面词汇为 feiqilai 的“延迟”，属于性能反馈</li>
+<li>流失风险：今日无玩家表达离开意图，但延迟问题若反复出现可能降低体验，需关注 feiqilai 后续活跃度</li>
+<li>今日聊天中无“卡”、“lag”等集中抱怨，说明 TPS 低点持续时间较短</li>
+</ul>
+
+<div class="section-header">■ 建议行动清单</div>
+<div class="checklist-item">□ 修复 DecentHolograms 加载失败（确认版本兼容性，或用替代方案）</div>
+<div class="checklist-item">□ 追溯 AuthMe 数据库错误，确保登录验证稳定</div>
+<div class="checklist-item">□ 获取 TPS 与大型机器启停的精确时间线数据，为后续性能优化做基线</div>
+<div class="checklist-item">□ 监控内存峰值出现频率，考虑增大 JVM 堆上限至安全范围</div>
+<div class="checklist-item">□ 核查“moved wrongly”警告是否造成玩家被踢，必要时降低反作弊灵敏度</div></div>
+<div class="footer">MC Server Analyzer &mdash; AI 驱动的服务器运营洞察</div>
+</body>
+</html>

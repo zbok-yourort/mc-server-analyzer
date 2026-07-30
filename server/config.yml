@@ -1,0 +1,41 @@
+# SaaS 后端配置文件
+# 部署到阿里云 ECS 上
+
+# === 服务器配置 ===
+host: "0.0.0.0"
+port: 8000
+db_path: "mc_analyzer.db"
+
+# === DeepSeek API 配置 ===
+# 在 https://platform.deepseek.com/ 注册获取 API key
+#
+# 模型选择：
+#   deepseek-reasoner = 深度思考模型（R1），分析质量高但慢（30-120秒）+ 贵
+#                       日报每天只生成一次，慢一点没关系，分析质量最重要
+#   deepseek-chat     = 普通模型，快（3-10秒）+ 便宜，适合调试
+#
+# 费用参考（deepseek-reasoner）：
+#   思考 token: ~8000 token × 4元/百万 = 0.032元
+#   输入 token: ~5000 token × 4元/百万 = 0.02元
+#   输出 token: ~2000 token × 16元/百万 = 0.032元
+#   单次日报约 0.08元，一个月约 2.5元/服务器
+deepseek_api_key: ""
+deepseek_api_url: "https://api.deepseek.com/v1/chat/completions"
+deepseek_model: "deepseek-reasoner"
+deepseek_thinking_budget: 8192
+
+# === 日报生成时间 ===
+# 每天凌晨几点生成前一天的日报
+# 建议设在凌晨 4-6 点，玩家少 + 数据完整
+report_hour: 6
+report_minute: 0
+
+# === Discord Webhook ===
+# 全局默认 webhook（每个服务器也可单独配置）
+# 留空则不推送，用户需要到 Discord 频道设置里创建 Webhook
+discord_webhook_url: ""
+
+# === 数据保留 ===
+# 聊天和事件数据保留多少天（超过自动清理）
+# 指标和日报永久保留
+data_retention_days: 30
