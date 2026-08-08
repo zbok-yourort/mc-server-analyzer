@@ -1792,6 +1792,41 @@ class SparkCollector:
         r"([\d.]+)\s*(TB|GB|MB)\s*/\s*([\d.]+)\s*(TB|GB|MB)\s*\(([\d.]+)%\)"
     )
 
+    # --- 通用文本指标提取正则（不依赖特定核心/插件）---
+    # 设计思路：不管什么核心、什么命令，输出的都是文本。
+    # 关键指标的出现模式有限，用统一正则匹配即可。
+
+    # TPS -- Paper/Spigot: "TPS from last 1m, 5m, 15m: 20.0, 19.9, 20.0"
+    GENERIC_TPS_PAPER = re.compile(
+        r"TPS.*?(?:1m|last\s*1)[^:]*:\s*\*?([\d.]+)[, ]+\*?([\d.]+)[, ]+\*?([\d.]+)"
+    )
+    # TPS -- Essentials: "当前服务器TPS=20.01" / "TPS=20.01"
+    GENERIC_TPS_EQ = re.compile(r"TPS\s*[=：]\s*([\d.]+)")
+    # TPS -- Lophine/Luminol: "Lowest/Median/Highest Region TPS: 19.99"
+    GENERIC_TPS_REGION = re.compile(
+        r"(Lowest|Median|Highest)\s+(?:Region\s+)?TPS[:\s]+([\d.]+)"
+    )
+    # TPS -- 后缀: "19.99 TPS" (Luminol 区域行末尾)
+    GENERIC_TPS_SUFFIX = re.compile(r"([\d.]+)\s*TPS")
+
+    # MSPT -- "0.40 MSPT" (Luminol 区域行)
+    GENERIC_MSPT = re.compile(r"([\d.]+)\s*MSPT")
+
+    # 内存 -- Lophine: "Memory: 3,960 MB / 8,192 MB (48.3%)"
+    GENERIC_MEM_LOPHINE = re.compile(
+        r"Memory:\s*([\d,]+)\s*MB\s*/\s*([\d,]+)\s*MB\s*\(([\d.]+)%\)"
+    )
+    # 内存 -- Essentials: "最大内存：2,048MB。已分配内存：2,048MB。空闲内存：1,515MB。"
+    GENERIC_MEM_ESSENTIALS = re.compile(
+        r"最大内存[：:]\s*([\d,]+)\s*MB.*?已分配内存[：:]\s*([\d,]+)\s*MB.*?空闲内存[：:]\s*([\d,]+)\s*MB"
+    )
+
+    # 玩家数 -- "Online Players: 0"
+    GENERIC_PLAYERS = re.compile(r"Online\s+Players[:\s]+(\d+)")
+
+    # 区域利用率 -- "Utilisation: 1.2% / 200.0%"
+    GENERIC_UTIL = re.compile(r"Utilisation:\s*([\d.]+)%\s*/\s*([\d.]+)%")
+
     def collect(self) -> dict:
         """采集一次 Spark health 数据，返回结构化指标字典。
 
@@ -1847,148 +1882,196 @@ class SparkCollector:
                 if metrics:
                     return metrics
 
-        # --- 路径 5：RCON 原版 tps 命令（Paper 1.16+ 自带，不依赖 spark）---
-        if self.rcon:
-            raw = self.rcon.command("tps", response_timeout=3.0)
-            if raw:
-                metrics = self._parse_vanilla_tps(raw)
-                if metrics:
-                    logger.info("降级为原版 /tps 命令采集")
-                    return metrics
+        # --- 路径 5：通用文本指标提取（不依赖 spark，兼容所有核心）---
+        # 通过任意可用通道（RCON 或控制台）发送候选命令（tps / gc），
+        # 收集所有文本响应，用统一正则提取 TPS / MSPT / 内存等指标。
+        # 适配：直连 RCON、Docker 控制台、MCSManager API 均可走通。
+        metrics = self._collect_via_generic_commands()
+        if metrics:
+            logger.info("通用文本指标采集成功")
+            return metrics
 
-        logger.warning("所有 spark healthreport 采集方案均失败")
+        logger.warning("所有采集方案均失败")
         return {}
 
-    # --- 原版 /tps 解析（Paper/Spigot 1.16+ 自带，RCON 一定有响应）---
+    # --- 通用文本指标采集（路径5：不依赖 spark，兼容所有核心）---
+    # 候选命令列表：按优先级排列，第一个有响应的命令也会被使用，
+    # 但所有命令的响应都会被拼在一起提取指标，最大化覆盖。
+    GENERIC_CANDIDATE_COMMANDS = ["tps", "gc"]
 
-    # Paper 格式: "TPS from last 1m, 5m, 15m, 10s: 20.0, 19.9, 20.0, *20.0"
-    # Spigot 格式: "TPS from last 1m, 5m, 15m: 20.0, 19.9, 20.0"
-    # 旧版 Spigot: "TPS from last 1m, 5m, 15m: xx.x, xx.x, xx.x"
-    VANILLA_TPS_PATTERN = re.compile(
-        r"TPS.*?:\s*\*?([\d.]+)[, ]+\*?([\d.]+)[, ]+\*?([\d.]+)"
-    )
+    def _collect_via_generic_commands(self) -> dict:
+        """通用文本指标采集 -- 通过任意可用通道发送候选命令，统一正则提取。
 
-    def _parse_vanilla_tps(self, raw: str) -> dict:
-        """解析原版 /tps 命令输出（Paper 1.16+ 自带，RCON 一定有响应）
+        适配所有部署模式：
+          - RCON 可用时：直接发命令拿 RCON 响应文本
+          - 控制台可用时（Docker / MCSManager / /proc/fd / Win32）：
+            发命令后从日志读取输出（直连读本地文件，MCSManager 读 outputlog API）
+          - 两者都可用时：RCON 优先（响应更快、不需要等日志写入）
 
-        格式: "TPS from last 1m, 5m, 15m, 10s: 20.0, 19.9, 20.0, *20.0"
-        或:   "TPS from last 1m, 5m, 15m: 20.0, 19.9, 20.0"
-
-        只能拿到 TPS，没有 tick/CPU/内存/磁盘——但比什么都没有强。
+        不关心核心类型（Paper/Spigot/Lophine/Luminol/Purpur/Folia...），
+        也不关心命令来源（原版/Essentials/其他插件），只要输出文本中
+        包含可识别的指标模式即可提取。
         """
-        raw = self._strip_formatting(raw)
+        responses = []
 
-        # 如果输出包含 Lophine 特征，走 Lophine 解析
-        if "Server Health Report" in raw or "Load rate:" in raw:
-            return self._parse_lophine_health(raw)
+        # --- 通道 1：RCON 直接返回 ---
+        if self.rcon:
+            for cmd in self.GENERIC_CANDIDATE_COMMANDS:
+                try:
+                    raw = self.rcon.command(cmd, response_timeout=5.0)
+                    if raw and raw.strip():
+                        cleaned = self._strip_formatting(raw)
+                        responses.append(cleaned)
+                        logger.debug(f"RCON {cmd} 响应 ({len(cleaned)} chars)")
+                except Exception as e:
+                    logger.debug(f"RCON {cmd} 失败: {e}")
 
-        # Paper/Spigot 原版 /tps 格式
-        metrics = {
-            "timestamp": datetime.now().isoformat(),
-            "source": "vanilla_tps",
-            "tps_raw": raw,
-        }
+        # --- 通道 2：控制台 + 日志（Docker / MCSManager / 直连）---
+        # RCON 没拿到足够数据时，尝试通过控制台发命令并从日志读取
+        if not responses and self.console and self.console.is_available():
+            for cmd in self.GENERIC_CANDIDATE_COMMANDS:
+                if not self.console.send(cmd):
+                    continue
+                # 等待输出写入日志
+                time.sleep(2)
+                raw = self._read_recent_log()
+                if raw:
+                    cleaned = self._strip_formatting(raw)
+                    responses.append(cleaned)
+                    logger.debug(f"控制台 {cmd} 日志响应 ({len(cleaned)} chars)")
 
-        m = self.VANILLA_TPS_PATTERN.search(raw)
+        if not responses:
+            logger.warning("通用采集：所有命令通道均无响应")
+            return {}
+
+        # 合并所有响应文本，统一提取
+        combined = "\n".join(responses)
+        metrics = self._extract_generic_metrics(combined)
+        if not metrics:
+            logger.warning(f"通用采集：未能从响应中提取任何指标，原始文本: {combined[:500]}")
+            return {}
+
+        metrics["timestamp"] = datetime.now().isoformat()
+        metrics["source"] = "generic_text"
+        metrics["tps_raw"] = combined[:2000]
+
+        logger.info(
+            f"通用文本采集: TPS={metrics.get('tps_1m', '?')}, "
+            f"MSPT(min/max)={metrics.get('mspt_min', '?')}/{metrics.get('mspt_max', '?')}, "
+            f"MEM={metrics.get('mem_percent', '?')}%, "
+            f"Players={metrics.get('online_players', '?')}"
+        )
+        return metrics
+
+    def _extract_generic_metrics(self, text: str) -> dict:
+        """从任意文本中提取 TPS / MSPT / 内存等指标。
+
+        不关心文本来源（哪个核心、哪个命令），纯模式匹配。
+        返回的 dict 只包含成功提取到的字段。
+        """
+        metrics = {}
+
+        # --- TPS ---
+        # 优先 Paper/Spigot 格式 (1m/5m/15m 三值)
+        m = self.GENERIC_TPS_PAPER.search(text)
         if m:
             metrics["tps_1m"] = float(m.group(1))
             metrics["tps_5m"] = float(m.group(2))
             metrics["tps_15m"] = float(m.group(3))
-            logger.info(
-                f"原版 /tps 采集: TPS 1m={metrics['tps_1m']}, "
-                f"5m={metrics['tps_5m']}, 15m={metrics['tps_15m']}"
-            )
-            return metrics
 
-        logger.warning(f"原版 /tps 解析失败，原始输出: {raw[:1000]}")
-        return {}
-
-    # --- Lophine Health Report 解析 ---
-
-    # Lophine 格式（通过 RCON /tps 返回）:
-    #   Server Health Report (Uptime: 12h 49m 45s)
-    #    - Online Players: 0
-    #    - Total regions: 0, Total Chunks: 0, Total Entities: 0
-    #    - Utilisation: 0.2% / 100.0%
-    #    - Load rate: 0.00, Gen rate: 0.00
-    #    - Memory: 3,960 MB / 8,192 MB (48.3%)
-    #    - Lowest Region TPS: 20.00
-    #    - Median Region TPS: 20.00
-    #    - Highest Region TPS: 20.00
-    #   Highest 3 utilisation regions
-
-    LOPHINE_MEMORY_PATTERN = re.compile(
-        r"Memory:\s*([\d,]+)\s*MB\s*/\s*([\d,]+)\s*MB\s*\(([\d.]+)%\)"
-    )
-    LOPHINE_TPS_PATTERN = re.compile(
-        r"(Lowest|Median|Highest)\s+Region\s+TPS:\s*([\d.]+)"
-    )
-    LOPHINE_UTIL_PATTERN = re.compile(
-        r"Utilisation:\s*([\d.]+)%\s*/\s*([\d.]+)%"
-    )
-    LOPHINE_PLAYERS_PATTERN = re.compile(
-        r"Online Players:\s*(\d+)"
-    )
-
-    def _parse_lophine_health(self, raw: str) -> dict:
-        """解析 Lophine 服务端的 health report
-
-        Lophine 是 Paper 的衍生分支，自带 /tps 命令返回自定义格式 health report。
-        能拿到 TPS（Lowest/Median/Highest）、内存、利用率、玩家数。
-        """
-        metrics = {
-            "timestamp": datetime.now().isoformat(),
-            "source": "lophine_tps",
-            "tps_raw": raw,
-        }
-
-        # TPS: Lowest / Median / Highest Region TPS
-        tps_values = []
-        for m in self.LOPHINE_TPS_PATTERN.finditer(raw):
+        # Region TPS (Lophine/Luminol: Lowest/Median/Highest)
+        tps_region = {}
+        for m in self.GENERIC_TPS_REGION.finditer(text):
             label = m.group(1).lower()
-            value = float(m.group(2))
-            metrics[f"tps_{label}"] = value
-            tps_values.append(value)
+            tps_region[label] = float(m.group(2))
+        if tps_region:
+            metrics.update({f"tps_{k}": v for k, v in tps_region.items()})
+            # 用 region 值填充标准 tps_1m/5m/15m 字段
+            if "tps_1m" not in metrics and "median" in tps_region:
+                metrics["tps_1m"] = tps_region["median"]
+            if "tps_5m" not in metrics and "lowest" in tps_region:
+                metrics["tps_5m"] = tps_region["lowest"]
+            if "tps_15m" not in metrics and "highest" in tps_region:
+                metrics["tps_15m"] = tps_region["highest"]
 
-        # 用 Median 作为 TPS 1m 的替代值（最接近整体 TPS）
-        if "tps_median" in metrics:
-            metrics["tps_1m"] = metrics["tps_median"]
-        if "tps_lowest" in metrics:
-            metrics["tps_5m"] = metrics["tps_lowest"]
-        if "tps_highest" in metrics:
-            metrics["tps_15m"] = metrics["tps_highest"]
+        # Essentials 等号格式 (TPS=20.01)
+        if "tps_1m" not in metrics:
+            m = self.GENERIC_TPS_EQ.search(text)
+            if m:
+                metrics["tps_1m"] = float(m.group(1))
 
-        # Memory
-        m = self.LOPHINE_MEMORY_PATTERN.search(raw)
+        # 后缀格式 (19.99 TPS) -- 最后兜底，取最低值最保守
+        if "tps_1m" not in metrics:
+            tps_suffixes = [
+                float(m.group(1)) for m in self.GENERIC_TPS_SUFFIX.finditer(text)
+            ]
+            if tps_suffixes:
+                metrics["tps_1m"] = min(tps_suffixes)
+
+        # --- MSPT (毫秒/帧) ---
+        mspt_values = [float(m.group(1)) for m in self.GENERIC_MSPT.finditer(text)]
+        if mspt_values:
+            metrics["mspt_min"] = min(mspt_values)
+            metrics["mspt_max"] = max(mspt_values)
+            metrics["mspt_avg"] = round(sum(mspt_values) / len(mspt_values), 2)
+
+        # --- 内存 ---
+        # Lophine 格式: "Memory: 3,960 MB / 8,192 MB (48.3%)"
+        m = self.GENERIC_MEM_LOPHINE.search(text)
         if m:
             metrics["mem_used_mb"] = int(m.group(1).replace(",", ""))
             metrics["mem_total_mb"] = int(m.group(2).replace(",", ""))
             metrics["mem_percent"] = float(m.group(3))
 
-        # Utilisation
-        m = self.LOPHINE_UTIL_PATTERN.search(raw)
-        if m:
-            metrics["server_utilisation"] = float(m.group(1))
+        # Essentials 格式: "最大内存：2,048MB。已分配内存：2,048MB。空闲内存：1,515MB。"
+        if "mem_total_mb" not in metrics:
+            m = self.GENERIC_MEM_ESSENTIALS.search(text)
+            if m:
+                total = int(m.group(1).replace(",", ""))
+                allocated = int(m.group(2).replace(",", ""))
+                free = int(m.group(3).replace(",", ""))
+                metrics["mem_total_mb"] = total
+                metrics["mem_used_mb"] = allocated - free
+                metrics["mem_percent"] = (
+                    round((allocated - free) / total * 100, 1) if total else 0
+                )
 
-        # Online Players
-        m = self.LOPHINE_PLAYERS_PATTERN.search(raw)
+        # --- 玩家数 ---
+        m = self.GENERIC_PLAYERS.search(text)
         if m:
             metrics["online_players"] = int(m.group(1))
 
-        # 验证是否解析到有效数据
-        if not any(key.startswith(("tps_", "mem_")) for key in metrics):
-            logger.warning(f"Lophine health report 解析失败，原始输出: {raw[:1000]}")
+        # --- 区域利用率 (Folia 分支特有) ---
+        m = self.GENERIC_UTIL.search(text)
+        if m:
+            metrics["server_utilisation"] = float(m.group(1))
+
+        # 至少要拿到 TPS 才算有效
+        if not any(k.startswith("tps_") for k in metrics):
             return {}
 
-        logger.info(
-            f"Lophine health 采集: TPS(lowest/median/highest)="
-            f"{metrics.get('tps_lowest', '?')}/"
-            f"{metrics.get('tps_median', '?')}/"
-            f"{metrics.get('tps_highest', '?')}, "
-            f"MEM={metrics.get('mem_percent', '?')}%, "
-            f"Players={metrics.get('online_players', '?')}"
-        )
         return metrics
+
+    def _read_recent_log(self) -> str:
+        """读取最近的日志输出（直连模式读本地文件，MCSManager 读 outputlog API）"""
+        if self.mcsm_client:
+            try:
+                return self.mcsm_client.get_output(size_kb=128) or ""
+            except Exception as e:
+                logger.debug(f"MCSManager outputlog 读取失败: {e}")
+                return ""
+        if self.log_file and self.log_file.exists():
+            try:
+                # 读最后 8KB
+                size = self.log_file.stat().st_size
+                offset = max(0, size - 8192)
+                with open(self.log_file, "r", encoding="utf-8", errors="replace") as f:
+                    f.seek(offset)
+                    return f.read()
+            except Exception as e:
+                logger.debug(f"日志文件读取失败: {e}")
+                return ""
+        return ""
 
     def _collect_via_upload(self) -> dict:
         """执行 health --upload，通过 viewer Raw JSON 获取结构化指标。"""
